@@ -9,7 +9,10 @@ function App() {
 
   return (
     <>
-    
+
+
+
+  
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
