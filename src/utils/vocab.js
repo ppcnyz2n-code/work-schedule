@@ -1,4 +1,10 @@
-export const DAILY_COUNT = 5
+import { CATEGORY_KEYS } from '../store/schema.js'
+
+/** How many words a day gets: one per category. */
+export const DAILY_COUNT = CATEGORY_KEYS.length
+
+/** Short category names for tags and pills (VOCAB_CATEGORIES has the long ones). */
+export const CATEGORY_TAGS = { business: 'Business', tech: 'Tech', daily: 'Daily' }
 
 /** 32-bit FNV-1a with a murmur-style finish, so close strings spread out. */
 function hash(str) {
@@ -15,27 +21,75 @@ function hash(str) {
   return h >>> 0
 }
 
-/**
- * Today's words: the not-yet-learned words with the lowest hash of
- * (day, seed, id). Ranking each word on its own (instead of shuffling the
- * whole list) keeps the set stable: learning or adding one word swaps at most
- * one card, while a new day or a new seed gives a fresh set.
- *
- * `keepIds` are words learned during this view; they stay in place (shown as
- * learned) so a ✓ can be undone.
- */
-export function pickDailyWords(vocab, day, seed = 0, keepIds = new Set(), count = DAILY_COUNT) {
-  return vocab
-    .filter((w) => !w.learned || keepIds.has(w.id))
-    .map((w) => ({ w, rank: hash(`${day}|${seed}|${w.id}`) }))
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, count)
-    .map((x) => x.w)
+/** id → the latest day ("YYYY-MM-DD") the word was shown, from the vocabDays history. */
+export function lastShownMap(history = {}) {
+  const last = new Map()
+  for (const [day, words] of Object.entries(history)) {
+    for (const w of words) {
+      const prev = last.get(w.id)
+      if (!prev || day > prev) last.set(w.id, day)
+    }
+  }
+  return last
 }
 
-/** How many words could be picked (so 🔀 can tell whether shuffling shows anything new). */
-export const poolSize = (vocab, keepIds = new Set()) =>
-  vocab.reduce((n, w) => n + (!w.learned || keepIds.has(w.id) ? 1 : 0), 0)
+/**
+ * Compare two sort keys (arrays of numbers or strings) element by element.
+ * Day keys compare correctly as strings; '' (never shown) sorts first.
+ */
+function compareKeys(a, b) {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] < b[i]) return -1
+    if (a[i] > b[i]) return 1
+  }
+  return 0
+}
+
+/**
+ * The words for one day: one per category (business, tech, daily, in that
+ * order). Each slot takes, from the words not picked yet:
+ *
+ *   1. an unlearned word of its own category that was never shown,
+ *   2. else its own category's unlearned word shown longest ago,
+ *   3. else an unlearned word from another category (never shown first,
+ *      then the one shown longest ago),
+ *   4. else the word shown longest ago, of any category (never shown first,
+ *      its own category first on a tie).
+ *
+ * Ties go to the lowest hash of (day, seed, id), so the pick is deterministic:
+ * two windows picking the same day at the same moment agree, and a new day or
+ * a new seed (🔀) gives a different set. There are always DAILY_COUNT words
+ * when the bank has at least that many.
+ */
+export function pickDay(bank, day, history = {}, seed = 0) {
+  const last = lastShownMap(history)
+  const picked = []
+  const used = new Set()
+
+  for (const category of CATEGORY_KEYS) {
+    let best = null
+    let bestKey = null
+    for (const w of bank) {
+      if (used.has(w.id)) continue
+      const own = w.category === category ? 0 : 1
+      const shown = last.get(w.id) ?? ''
+      const key = w.learned
+        ? [2, shown, own, hash(`${day}|${seed}|${w.id}`)]
+        : [own, shown, 0, hash(`${day}|${seed}|${w.id}`)]
+      if (!best || compareKeys(key, bestKey) < 0) {
+        best = w
+        bestKey = key
+      }
+    }
+    if (!best) break
+    picked.push(best)
+    used.add(best.id)
+  }
+  return picked
+}
+
+/** A fresh random seed for 🔀. */
+export const randomSeed = () => (Math.floor(Math.random() * 0x7fffffff) + 1) >>> 0
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -55,4 +109,13 @@ export function highlightWord(sentence, word) {
   }
   if (last < sentence.length) parts.push({ text: sentence.slice(last), hit: false })
   return parts
+}
+
+const norm = (s) => (s ?? '').toLocaleLowerCase()
+
+/** Does a word match a search? Looks at the English word, the Thai and the definition. */
+export function matchesQuery(w, query) {
+  const q = norm(query).trim()
+  if (!q) return true
+  return norm(w.word).includes(q) || norm(w.thai).includes(q) || norm(w.definition).includes(q)
 }

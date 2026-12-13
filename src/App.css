@@ -504,15 +504,96 @@
   box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--pink-400);
 }
 
-.cal-day__note {
+/* Task badge and dots, pushed to the right of the day number */
+.cal-day__marks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: 3px;
+}
+.cal-day__marks:empty {
+  display: none;
+}
+
+.cal-day__note,
+.cal-day__vocab {
   flex: none;
   width: 7px;
   height: 7px;
-  margin-left: auto;
-  margin-right: 3px;
   border-radius: 50%;
   background: var(--yellow-deep);
   box-shadow: 0 0 0 2px var(--yellow);
+}
+/* A day with saved vocab words */
+.cal-day__vocab {
+  background: var(--lilac-deep);
+  box-shadow: 0 0 0 2px var(--lilac);
+}
+.cal-day.is-outside .cal-day__vocab {
+  opacity: 0.45;
+}
+
+/* "☑ 2/5" task badge, at the right of the day number */
+.cal-day__tasks {
+  flex: none;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  color: #3f7d68;
+  background: var(--mint);
+  border: 1.5px solid var(--mint-deep);
+  border-radius: 99px;
+}
+.cal-day__tasks.is-all-done {
+  color: #fff;
+  background: var(--mint-deep);
+}
+
+/* First unfinished task, one line under the plans */
+.cal-day__task {
+  flex: none;
+  margin-top: 3px;
+  padding-left: 2px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+}
+.cal-day__task::before {
+  content: '○ ';
+  color: var(--mint-deep);
+  font-weight: 700;
+}
+.cal-day.is-outside .cal-day__task,
+.cal-day.is-outside .cal-day__tasks {
+  opacity: 0.45;
+}
+
+/* The preview line only shows when the cell has room for it. */
+.cal-day {
+  container-type: inline-size;
+}
+@container (max-width: 76px) {
+  .cal-day__task {
+    display: none;
+  }
+}
+@container (max-width: 64px) {
+  .cal-day__tasks {
+    padding: 0 3px;
+    font-size: 9.5px;
+  }
+  .cal-day__marks {
+    gap: 3px;
+    margin-right: 0;
+  }
 }
 
 .cal-day__events {
@@ -690,6 +771,101 @@
     opacity: 0;
     transform: scale(0.94) translateY(6px);
   }
+}
+
+/* Plans and tasks side by side; stacked when the window is narrow. */
+.modal.day-modal {
+  width: min(820px, calc(100vw - 32px));
+}
+.day-modal__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.day-modal__col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.day-modal__tasks {
+  --tone: var(--mint);
+  --tone-deep: var(--mint-deep);
+  padding-left: 18px;
+  border-left: 2px dashed var(--pink-200);
+}
+.day-modal__heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.day-modal__tasks .list-empty {
+  padding-top: 4px;
+}
+.day-modal__tasks .list-count {
+  margin-top: 0;
+}
+@media (max-width: 759px) {
+  .modal.day-modal {
+    width: min(460px, calc(100vw - 32px));
+  }
+  .day-modal__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .day-modal__tasks {
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 2px dashed var(--pink-200);
+  }
+}
+
+/* ‹ date › header of a one-day panel */
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.day-nav .cal-nav__btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-color: var(--tone-deep);
+  color: var(--ink);
+}
+.day-nav .cal-nav__btn:hover {
+  background: var(--tone);
+}
+.day-nav__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.day-nav__today {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--tone);
+  border: 1.5px solid var(--tone-deep);
+  font-size: 11.5px;
+}
+.day-nav__back {
+  margin-left: auto;
+  padding: 1px 10px;
+  border: 2px solid var(--tone-deep);
+  border-radius: 99px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.day-nav__back:hover {
+  background: var(--tone);
 }
 
 .day-events {
@@ -1090,9 +1266,9 @@
 .vocab-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 6px;
-  padding: 3px 8px 3px 3px;
+  align-items: start;
+  gap: 0 4px;
+  padding: 3px 6px 3px 3px;
   background: var(--tone);
   border: 2px solid transparent;
   border-radius: var(--radius-md);
@@ -1104,9 +1280,9 @@
 
 .vocab-card__main {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   min-width: 0;
   padding: 4px 8px;
   border: 0;
@@ -1123,10 +1299,92 @@
   font-weight: 700;
   font-size: 15.5px;
 }
+.vocab-card__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+}
+.vocab-card__say {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.vocab-card__ipa {
+  font-family: 'Segoe UI', 'Mali', sans-serif; /* Segoe UI has every IPA symbol */
+}
 .vocab-card__thai {
   font-size: 13.5px;
-  color: var(--ink-soft);
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+.vocab-card__tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-top: 5px;
+}
+
+/* Category tag: business / tech / daily */
+.cat-tag {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  white-space: nowrap;
+  color: #6d5a99;
+  background: #fff;
+  border: 1.5px solid var(--lilac-deep);
+}
+.cat-tag--business {
+  color: #a35a2c;
+  background: var(--peach);
+  border-color: var(--peach-deep);
+}
+.cat-tag--tech {
+  color: #2f6b94;
+  background: var(--sky);
+  border-color: #9cc9ee;
+}
+.cat-tag--daily {
+  color: #3f7d68;
+  background: var(--mint);
+  border-color: var(--mint-deep);
+}
+
+/* ⭐ favorite toggle */
+.vocab-fav {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--yellow-deep);
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 0.15s, background 0.15s;
+}
+.vocab-fav:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.7);
+  transform: scale(1.1);
+}
+.vocab-fav:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vocab-say {
+  font-size: 15px;
+}
+.vocab-say:hover {
+  background: rgba(255, 255, 255, 0.7);
 }
 .vocab-card.is-learned .vocab-card__word {
   text-decoration: line-through;
@@ -1162,15 +1420,33 @@
   cursor: default;
 }
 
-.vocab-card__example {
+.vocab-card__detail {
   grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   margin: 2px 0 5px 5px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   background: #fff;
   border-left: 3px solid var(--tone-deep);
   border-radius: var(--radius-sm);
   font-size: 13.5px;
   animation: pop 0.15s ease-out;
+}
+.vocab-card__detail p {
+  margin: 0;
+}
+.vocab-card__def {
+  font-weight: 600;
+}
+.vocab-card__example {
+  font-style: italic;
+}
+.vocab-card__usage {
+  padding-top: 4px;
+  border-top: 1.5px dashed var(--lilac);
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 .vocab-card__example mark {
   padding: 0 2px;
@@ -1188,7 +1464,144 @@
 .modal.vocab-modal {
   --tone: var(--lilac);
   --tone-deep: var(--lilac-deep);
-  width: min(560px, calc(100vw - 32px));
+  width: min(660px, calc(100vw - 32px));
+  height: calc(100vh - 64px);
+}
+.vocab-modal .modal__box {
+  height: 100%;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: -4px;
+  border-bottom: 2px solid var(--lilac);
+}
+.tab {
+  margin-bottom: -2px;
+  padding: 4px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--lilac-deep);
+}
+
+/* One tab's content fills the modal; its list scrolls. */
+.vocab-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.vocab-toolbar__info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* History tab: one block per past day */
+.vocab-history {
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 120px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.history-day {
+  padding: 8px 10px;
+  background: var(--lilac);
+  border-radius: var(--radius-md);
+}
+.history-day__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+.history-day__date {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.history-day__tools,
+.history-day__confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.history-day__confirm {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--pink-600);
+}
+.history-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-word {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px 3px 8px;
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+.history-word__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}
+.history-word__word {
+  font-weight: 700;
+}
+.history-word__thai {
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.history-word.is-learned .history-word__word {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--lilac-deep);
+}
+.history-word .vocab-check {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.btn--danger {
+  background: #f08a8a;
+  border-color: #f08a8a;
+  color: #fff;
+}
+.btn--danger:hover:not(:disabled) {
+  background: #e06666;
+  border-color: #e06666;
 }
 
 .vocab-toolbar {
@@ -1205,6 +1618,7 @@
 
 .pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .pill {
@@ -1230,10 +1644,20 @@
 }
 
 .vocab-bank {
-  flex: 1;
+  flex: 1 1 120px;
   max-height: none;
   min-height: 120px;
   margin: 0;
+  overflow-y: auto;
+}
+.vocab-bank--empty {
+  flex: 1 1 auto;
+  min-height: 60px;
+}
+.vocab-row .vocab-fav {
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
 }
 
 .vocab-row.is-editing {
@@ -1277,6 +1701,10 @@
   font-weight: 700;
   line-height: 17px;
 }
+.badge--muted {
+  background: #eee;
+  color: var(--ink-soft);
+}
 
 .vocab-form__grid {
   display: grid;
@@ -1299,6 +1727,15 @@
 }
 .vocab-form .field {
   padding: 6px 12px;
+}
+.vocab-form textarea.field {
+  resize: vertical;
+  font: inherit;
+}
+.vocab-form select.field {
+  font: inherit;
+  color: inherit;
+  background: #fff;
 }
 .vocab-form .field[aria-invalid='true'] {
   border-color: #f08a8a;

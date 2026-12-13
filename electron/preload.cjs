@@ -22,7 +22,30 @@ contextBridge.exposeInMainWorld('planner', {
     return () => ipcRenderer.removeListener('planner:openDay', listener)
   },
 
+  // Data: main holds it. load() → { data, readOnly, rev }. A window sends only
+  // what it changed: { patch, base } (see src/shared/patch.js). Main answers
+  // { rev, patch } with what it now holds, and announces the same to the other
+  // windows through onChanged (which returns an unsubscribe).
+  // applyChangesSync returns that answer, or null if the save failed.
   load: () => ipcRenderer.invoke('planner:load'),
-  save: (data) => ipcRenderer.invoke('planner:save', data),
-  saveSync: (data) => ipcRenderer.sendSync('planner:saveSync', data),
+  applyChanges: (change) => ipcRenderer.invoke('planner:applyChanges', change),
+  applyChangesSync: (change) => ipcRenderer.sendSync('planner:applyChangesSync', change),
+  onChanged: (callback) => {
+    const listener = (_event, message) => {
+      if (message && typeof message === 'object') callback(message)
+    }
+    ipcRenderer.on('planner:changed', listener)
+    return () => ipcRenderer.removeListener('planner:changed', listener)
+  },
+
+  // The selected day, shared by every window and never saved.
+  getSelectedDay: () => ipcRenderer.invoke('planner:getSelectedDay'),
+  setSelectedDay: (day) => ipcRenderer.send('planner:setSelectedDay', String(day)),
+  onSelectedDay: (callback) => {
+    const listener = (_event, day) => {
+      if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) callback(day)
+    }
+    ipcRenderer.on('planner:selectedDay', listener)
+    return () => ipcRenderer.removeListener('planner:selectedDay', listener)
+  },
 })

@@ -10,36 +10,42 @@ import VocabModal from './components/VocabModal.jsx'
 import NotesPanel from './components/NotesPanel.jsx'
 import { usePlanner } from './store/usePlanner.js'
 import { useToday } from './hooks/useToday.js'
+import { useSharedDay } from './hooks/useSharedDay.js'
 import { useReminders, requestNotificationPermission } from './hooks/useReminders.js'
+import { pickDay, randomSeed } from './utils/vocab.js'
 import './App.css'
 
 const EMPTY = {}
 const NONE = []
 
 function App() {
-  const { data, loaded, loadError, saveError, actions } = usePlanner()
+  const { data, loaded, loadError, saveError, readOnly, actions } = usePlanner()
   const today = useToday()
-  const [selected, setSelected] = useState(today)
+  // Shared with every window; follows "today" over midnight.
+  const [selected, setSelected] = useSharedDay(today)
   // { editId, n } while the plan modal is open. It always shows the selected
   // day, so the calendar, the modal and the plan list can't disagree.
   const [modal, setModal] = useState(null)
   const modalCount = useRef(0)
-
-  // Midnight rollover: if "today" was selected, follow it to the new day.
-  const prevToday = useRef(today)
-  useEffect(() => {
-    const before = prevToday.current
-    if (before === today) return
-    prevToday.current = today
-    setSelected((s) => (s === before ? today : s))
-  }, [today])
   const [bankOpen, setBankOpen] = useState(false)
 
   const events = data?.events ?? EMPTY
   const notes = data?.notes ?? EMPTY
-  const todos = data?.todos ?? NONE
+  const todos = data?.todos ?? EMPTY
   const goals = data?.goals ?? NONE
   const vocab = data?.vocab ?? NONE
+  const vocabDays = data?.vocabDays ?? EMPTY
+
+  // Today's 3 words are picked once, on the first open of the day (and at the
+  // midnight rollover), and saved, so a restart never changes them. The pick
+  // is deterministic, so two windows doing this at once agree.
+  const needsWords = loaded && !vocabDays[today] && vocab.length > 0
+  useEffect(() => {
+    if (needsWords) actions.setVocabDay(today, pickDay(vocab, today, vocabDays))
+  }, [needsWords, today, vocab, vocabDays, actions])
+
+  // 🔀: a new set for today, saved like the first one.
+  const shuffleToday = () => actions.setVocabDay(today, pickDay(vocab, today, vocabDays, randomSeed()))
 
   const openDay = (day, editId = null) => {
     setSelected(day)
@@ -54,11 +60,13 @@ function App() {
     <div className="app">
       <TitleBar />
 
-      {(loadError || saveError) && (
+      {(loadError || readOnly || saveError) && (
         <div className="banner" role="alert">
           {loadError
             ? 'Could not load your planner. Changes will not be saved this session.'
-            : 'Could not save your latest changes. The app will try again.'}
+            : readOnly
+              ? 'Your planner was saved by a newer version of Puppy Planner, so it is open read-only. Changes will not be saved.'
+              : 'Could not save your latest changes. The app will try again.'}
         </div>
       )}
 
@@ -69,6 +77,8 @@ function App() {
             selected={selected}
             events={events}
             notes={notes}
+            todos={todos}
+            vocabDays={vocabDays}
             onSelect={setSelected}
             onOpen={openDay}
             onUpdatePlan={actions.updateEvent}
@@ -79,8 +89,11 @@ function App() {
         <aside className="layout__side">
           <Puppy pose="peek" size={72} className="side-peek" />
           <TodoPanel
-            todos={todos}
+            day={selected}
+            today={today}
+            todos={todos[selected] ?? NONE}
             disabled={!loaded}
+            onDayChange={setSelected}
             onAdd={actions.addTodo}
             onUpdate={actions.updateTodo}
             onRemove={actions.removeTodo}
@@ -94,10 +107,14 @@ function App() {
             onRemove={actions.removeGoal}
           />
           <VocabPanel
-            vocab={vocab}
+            day={selected}
             today={today}
+            vocab={vocab}
+            vocabDays={vocabDays}
             disabled={!loaded}
+            onDayChange={setSelected}
             onUpdate={actions.updateVocab}
+            onShuffle={shuffleToday}
             onOpenBank={() => setBankOpen(true)}
           />
           <NotesPanel
@@ -126,6 +143,11 @@ function App() {
           }}
           onWantNotifications={requestNotificationPermission}
           onRemove={actions.removeEvent}
+          todos={todos[selected]}
+          onAddTodo={actions.addTodo}
+          onUpdateTodo={actions.updateTodo}
+          onRemoveTodo={actions.removeTodo}
+          onClearDoneTodos={actions.clearDoneTodos}
           onClose={() => setModal(null)}
         />
       )}
@@ -133,9 +155,16 @@ function App() {
       {bankOpen && (
         <VocabModal
           vocab={vocab}
+          vocabDays={vocabDays}
+          today={today}
           onAdd={actions.addVocab}
           onUpdate={actions.updateVocab}
           onRemove={actions.removeVocab}
+          onRemoveDay={actions.removeVocabDay}
+          onShowDay={(day) => {
+            setSelected(day)
+            setBankOpen(false)
+          }}
           onClose={() => setBankOpen(false)}
         />
       )}

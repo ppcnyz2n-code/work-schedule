@@ -1,97 +1,37 @@
-import { useRef, useState } from 'react'
 import Panel from './Panel.jsx'
 import AddForm from './AddForm.jsx'
-import InlineInput from './InlineInput.jsx'
+import DayNav from './DayNav.jsx'
+import TodoList from './TodoList.jsx'
 
 /**
- * To-do list: add, tick (strike-through), double-click or ✏️ to edit,
- * 🗑 to delete, and "Clear done" next to the count.
+ * The selected day's to-do list, with its own ‹ date › header so it still
+ * works without the calendar. Every action is bound to the shown day, so a
+ * task can never land on (or be cleared from) another day.
  */
-export default function TodoPanel({ todos = [], disabled, onAdd, onUpdate, onRemove, onClearDone }) {
-  const doneCount = todos.filter((t) => t.done).length
-
+export default function TodoPanel({
+  day, today, todos = [], disabled, onDayChange, onAdd, onUpdate, onRemove, onClearDone,
+}) {
   return (
-    <Panel
-      title="To-do"
-      icon="✅"
-      tone="mint"
-      puppy="raincoat"
-      className="todo-panel"
-    >
-      <AddForm placeholder="Add a task…" label="Add task" onAdd={onAdd} disabled={disabled} />
+    <Panel title="To-do" icon="✅" tone="mint" puppy="raincoat" className="todo-panel">
+      <DayNav day={day} today={today} onChange={onDayChange} />
 
-      {todos.length === 0 ? (
-        <p className="list-empty">Nothing to do yet. Enjoy the day! 🌸</p>
-      ) : (
-        <>
-          {/* "Clear done" lives here, not in the header, where the peeking puppy sits. */}
-          <div className="list-count">
-            <span>
-              {doneCount} of {todos.length} done
-            </span>
-            <button
-              type="button"
-              className="btn btn--small"
-              disabled={disabled || doneCount === 0}
-              onClick={onClearDone}
-              title="Remove the finished tasks"
-            >
-              Clear done{doneCount ? ` (${doneCount})` : ''}
-            </button>
-          </div>
-          <ul className="item-list">
-            {todos.map((t) => (
-              <TodoItem key={t.id} todo={t} onUpdate={onUpdate} onRemove={onRemove} />
-            ))}
-          </ul>
-        </>
-      )}
+      <AddForm
+        placeholder={day === today ? 'Add a task for today…' : 'Add a task for this day…'}
+        label="Add task"
+        onAdd={(text) => onAdd(day, text)}
+        disabled={disabled}
+      />
+
+      {/* Keyed by day: an open edit or a focused row never carries over to another day. */}
+      <TodoList
+        key={day}
+        todos={todos}
+        disabled={disabled}
+        empty={day === today ? 'Nothing to do yet. Enjoy the day! 🌸' : 'No tasks for this day 🌸'}
+        onUpdate={(id, patch) => onUpdate(day, id, patch)}
+        onRemove={(id) => onRemove(day, id)}
+        onClearDone={() => onClearDone(day)}
+      />
     </Panel>
-  )
-}
-
-function TodoItem({ todo, onUpdate, onRemove }) {
-  const [editing, setEditing] = useState(false)
-  const editBtnRef = useRef(null)
-
-  const doneEditing = (text, { byKey }) => {
-    setEditing(false)
-    if (text) onUpdate(todo.id, { text })
-    if (byKey) requestAnimationFrame(() => editBtnRef.current?.focus())
-  }
-
-  return (
-    <li className={`item todo-item${todo.done ? ' is-done' : ''}`}>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={todo.done}
-          onChange={(e) => onUpdate(todo.id, { done: e.target.checked })}
-        />
-        <span className="check__box" aria-hidden="true" />
-        <span className="sr-only">{todo.text}</span>
-      </label>
-
-      {editing ? (
-        <InlineInput initial={todo.text} label="Edit task" onDone={doneEditing} />
-      ) : (
-        <span className="item__text" onDoubleClick={() => setEditing(true)} title="Double-click to edit">
-          {todo.text}
-        </span>
-      )}
-
-      {!editing && (
-        <span className="item__tools">
-          <button ref={editBtnRef} type="button" className="icon-btn" aria-label={`Edit "${todo.text}"`}
-            onClick={() => setEditing(true)}>
-            ✏️
-          </button>
-          <button type="button" className="icon-btn icon-btn--danger" aria-label={`Delete "${todo.text}"`}
-            onClick={() => onRemove(todo.id)}>
-            🗑
-          </button>
-        </span>
-      )}
-    </li>
   )
 }

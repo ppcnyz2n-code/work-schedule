@@ -32,8 +32,16 @@ const KEY_STEPS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
  * Click selects a day, double-click (or Enter) opens it, and double-clicking a
  * plan chip opens the day with that plan ready to edit. "＋ Plans" opens the
  * selected day ready to add.
+ *
+ * A day with tasks shows a "☑ done/total" badge and, under its plans, the
+ * first unfinished task when the cell is wide enough (a CSS container query
+ * hides that line in narrow cells). Rows size to their content, so the extra
+ * line needs no measuring.
+ *
+ * Small dots mark a day with a note (yellow) and a day with saved vocab
+ * words (lilac, 📖 in its tooltip).
  */
-export default function Calendar({ today, selected, events, notes, onSelect, onOpen, onUpdatePlan, onRemovePlan }) {
+export default function Calendar({ today, selected, events, notes, todos, vocabDays = {}, onSelect, onOpen, onUpdatePlan, onRemovePlan }) {
   const sel = parseKey(selected)
   const view = { year: sel.getFullYear(), month: sel.getMonth() }
   const gridRef = useRef(null)
@@ -155,7 +163,9 @@ export default function Calendar({ today, selected, events, notes, onSelect, onO
                     isSelected={key === selected}
                     tabbable={key === tabStop}
                     dayEvents={events[key]}
+                    dayTodos={todos[key]}
                     hasNote={Boolean(notes[key])}
+                    hasWords={Boolean(vocabDays[key])}
                     onSelect={select}
                     onOpen={onOpen}
                   />
@@ -221,18 +231,23 @@ function DayAgenda({ day, plans, onEdit, onUpdate, onRemove }) {
 }
 
 function DayCell({
-  dayKey, date, outside, isToday, isSelected, tabbable, dayEvents, hasNote,
+  dayKey, date, outside, isToday, isSelected, tabbable, dayEvents, dayTodos, hasNote, hasWords,
   onSelect, onOpen,
 }) {
   const plans = sortPlans(dayEvents)
   const n = plans.length
   const chipLabel = (p) => (p.time ? `${p.time} ${p.text}` : p.text)
+  const tasks = dayTodos ?? []
+  const tasksDone = tasks.filter((t) => t.done).length
+  const nextTask = tasks.find((t) => !t.done)
 
   const label = [
     longDate(dayKey),
     isToday && 'today',
     n ? `${n} plan${n > 1 ? 's' : ''}` : 'no plans',
+    tasks.length > 0 && `${tasksDone} of ${tasks.length} task${tasks.length > 1 ? 's' : ''} done`,
     hasNote && 'has a note',
+    hasWords && 'has vocab words',
   ]
     .filter(Boolean)
     .join(', ')
@@ -260,7 +275,19 @@ function DayCell({
     >
       <div className="cal-day__top">
         <span className="cal-day__num">{date.getDate()}</span>
-        {hasNote && <span className="cal-day__note" title="Has a note" aria-hidden="true" />}
+        <span className="cal-day__marks">
+          {tasks.length > 0 && (
+            <span
+              className={`cal-day__tasks${tasksDone === tasks.length ? ' is-all-done' : ''}`}
+              title={`${tasksDone} of ${tasks.length} tasks done`}
+              aria-hidden="true"
+            >
+              ☑ {tasksDone}/{tasks.length}
+            </span>
+          )}
+          {hasNote && <span className="cal-day__note" title="Has a note" aria-hidden="true" />}
+          {hasWords && <span className="cal-day__vocab" title="📖 Has vocab words" aria-hidden="true" />}
+        </span>
       </div>
       <div className="cal-day__events" aria-hidden="true">
         {plans.map((ev) => {
@@ -282,6 +309,11 @@ function DayCell({
           )
         })}
       </div>
+      {nextTask && (
+        <span className="cal-day__task" title={`Next task: ${nextTask.text}`} aria-hidden="true">
+          {nextTask.text}
+        </span>
+      )}
     </div>
   )
 }
